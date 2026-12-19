@@ -289,6 +289,9 @@ function Ext.Help(filter)
     return table.concat(lines, "\n")
 end
 
+-- The list behind Ext.Help, for building the docs page.
+Ext._docs = DOC
+
 scriptmods.init(Ext)
 
 return Ext

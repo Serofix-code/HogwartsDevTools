@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HogwartsDevTools</title>
+<meta name="description" content="Lua console, script mods, events and dev tools for Hogwarts Legacy, on top of UE4SS.">
+<style>
+:root {
+  --bg: #121318; --panel: #1a1c23; --panel2: #20232c; --line: #2c303b;
+  --text: #e6e2d6; --muted: #a29d8f; --gold: #d4af5a; --gold2: #f0d48a; --code: #0d0e12; --green: #9fd49a;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--gold2); }
+code, kbd, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+:not(pre) > code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; font-size: .9em; }
+kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; font-size: .85em; white-space: nowrap; }
+.layout { display: grid; grid-template-columns: 220px 1fr; max-width: 1180px; margin: 0 auto; }
+nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 18px; border-right: 1px solid var(--line); }
+nav .brand { color: var(--gold); font-weight: 700; text-decoration: none; display: block; margin-bottom: 18px; }
+nav a.l { display: block; color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; font-size: .95em; }
+nav a.l:hover, nav a.l.on { color: var(--text); background: var(--panel); }
+nav .sub { padding-left: 14px; font-size: .88em; }
+main { padding: 0 40px 80px; min-width: 0; }
+header { padding: 64px 0 40px; border-bottom: 1px solid var(--line); }
+header h1 { font-size: 2.6em; margin: 0 0 8px; color: var(--gold2); letter-spacing: .5px; }
+header p { font-size: 1.15em; color: var(--muted); max-width: 640px; margin: 0 0 24px; }
+.btn { display: inline-block; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; margin: 0 10px 10px 0; }
+.btn.main { background: var(--gold); color: #1a1408; }
+.btn.alt { border: 1px solid var(--line); color: var(--text); }
+.hero-code { margin-top: 28px; max-width: 760px; }
+section { padding-top: 48px; }
+h2 { font-size: 1.6em; color: var(--gold2); margin: 0 0 12px; }
+h3 { color: var(--text); margin: 28px 0 8px; }
+p { max-width: 760px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; color: var(--gold); font-size: 1.05em; }
+.card p { margin: 0; color: var(--muted); font-size: .95em; }
+.code { position: relative; margin: 12px 0 18px; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 0; font-size: .9em; line-height: 1.5; }
+.copy { position: absolute; top: 8px; right: 8px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; font-size: .8em; cursor: pointer; opacity: 0; transition: opacity .15s; }
+.code:hover .copy, .copy:focus { opacity: 1; }
+.kw { color: #d79bd8; } .str { color: var(--green); } .com { color: #6f7585; } .num { color: #e8b46a; } .ext { color: var(--gold2); }
+table { border-collapse: collapse; width: 100%; max-width: 900px; margin: 10px 0 8px; }
+td, th { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: .9em; }
+table.api td:first-child { width: 45%; }
+table.api code { background: none; padding: 0; color: var(--gold2); }
+ol.steps li { margin-bottom: 10px; max-width: 760px; }
+.recipe { border-top: 1px solid var(--line); margin-top: 26px; }
+.recipe h3 { color: var(--gold); }
+.ol { margin: 18px 0 -6px; color: var(--muted); }
+.note { background: var(--panel); border-left: 3px solid var(--gold); padding: 12px 16px; border-radius: 0 8px 8px 0; max-width: 760px; }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9em; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px; padding: 14px; }
+  nav .brand { width: 100%; margin-bottom: 6px; }
+  nav a.l.sub { display: none; }
+  main { padding: 0 18px 60px; }
+  header h1 { font-size: 2em; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <a class="brand" href="#top">HogwartsDevTools</a>
+  <a class="l" href="#features">What's in it</a>
+  <a class="l" href="#install">Install</a>
+  <a class="l" href="#keys">Keys</a>
+  <a class="l" href="#console">Console</a>
+  <a class="l" href="#scriptmods">Script mods</a>
+  <a class="l" href="#events">Events</a>
+  <a class="l" href="#api">API</a>
+  <a class="l sub" href="#api-player">Player</a><a class="l sub" href="#api-npc">NPC</a><a class="l sub" href="#api-time">Time</a><a class="l sub" href="#api-world">World</a><a class="l sub" href="#api-camera">Camera</a><a class="l sub" href="#api-debug">Debug</a><a class="l sub" href="#api-log">Log</a><a class="l sub" href="#api-other">Helpers</a><a class="l sub" href="#api-reflection">Reflection</a><a class="l sub" href="#api-timer">Timer</a><a class="l sub" href="#api-events">Events</a><a class="l sub" href="#api-input">Input</a><a class="l sub" href="#api-mod">Mod</a>
+  <a class="l" href="#recipes">Things to try</a>
+  <a class="l" href="#limits">Good to know</a>
+</nav>
+<main id="top">
+<header>
+  <h1>HogwartsDevTools</h1>
+  <p>A Lua console, script mods, game events and a bunch of dev tools for Hogwarts Legacy. Built on UE4SS. Open the console, type a line, the game does it.</p>
+  <a class="btn main" href="https://github.com/Serofix-code/HogwartsDevTools/releases/latest">Download</a>
+  <a class="btn alt" href="https://github.com/Serofix-code/HogwartsDevTools">Source on GitHub</a>
+  <div class="hero-code"><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">for _, npc in ipairs(Ext.NPC.GetNearby(50)) do
+    print(Ext.NPC.GetName(npc), Ext.NPC.GetHealth(npc))
+end</code></pre></div></div>
+</header>
+
+<section id="features">
+  <h2>What's in it</h2>
+  <div class="cards"><div class="card"><h3>Lua console</h3><p>A real Windows console next to the game, plus one in game. Type Lua, see the result. <code>help</code> lists everything.</p></div><div class="card"><h3>Script mods</h3><p>Drop a folder with a <code>mod.json</code> and a <code>main.lua</code> into <code>ScriptMods</code>. Reload it from the console while the game runs.</p></div><div class="card"><h3>Events</h3><p>Run code when you load in, when an NPC shows up or goes down, when your health changes, when the hour changes.</p></div><div class="card"><h3>Ext API</h3><p>Player, NPCs, time, world, camera, reflection, timers, keys, saved data. Plain functions, no Unreal knowledge needed.</p></div><div class="card"><h3>NPC overlay</h3><p>Name, actor, health, state, behavior tree, animation, distance and LOD over everyone's head.</p></div><div class="card"><h3>Noclip and freecam</h3><p>Fly through walls, or leave your character behind and move the camera on its own.</p></div><div class="card"><h3>Trainer menu</h3><p>Insert opens it. Speed, time of day, freeze everyone, auto heal, NPC actions, teleport to the camera.</p></div><div class="card"><h3>Time control</h3><p>Slow motion, freeze the world, jump to any hour.</p></div><div class="card"><h3>Locks and doors</h3><p>Open locks and solve Arithmancy doors with one key.</p></div><div class="card"><h3>One log</h3><p>The mod's log, console commands, UE4SS errors and a summary of the game's last crash, all in one file.</p></div></div>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <ol class="steps">
+    <li>Get <a href="https://github.com/UE4SS-RE/RE-UE4SS/releases">UE4SS</a> 4.0.0 or newer. Put <code>dwmapi.dll</code> and the <code>ue4ss</code> folder into <code>Hogwarts Legacy\Phoenix\Binaries\Win64</code>.</li>
+    <li>In <code>ue4ss\UE4SS-settings.ini</code> set these. The console hook crashes this game, so keep it off. <code>ConsoleEnabled</code> gives you the console window.
+    <div class="code"><button class="copy" type="button">Copy</button><pre><code class="ini">[EngineVersionOverride]
+MajorVersion = 4
+MinorVersion = 27
+
+[Hooks]
+HookProcessConsoleExec = 0
+
+[Debug]
+ConsoleEnabled = 1</code></pre></div></li>
+    <li>Unzip the download into <code>ue4ss\Mods</code> and add <code>HogwartsDevTools : 1</code> to <code>ue4ss\Mods\mods.txt</code>.</li>
+    <li>Start the game. A console window opens next to it. Type <code>help</code> there.</li>
+  </ol>
+  <div class="code"><button class="copy" type="button">Copy</button><pre><code class="text">Hogwarts Legacy\Phoenix\Binaries\Win64\
+  dwmapi.dll
+  ue4ss\
+    UE4SS-settings.ini
+    Mods\
+      mods.txt                  add: HogwartsDevTools : 1
+      HogwartsDevTools\
+        Scripts\                the mod (config.lua is the settings)
+        ScriptMods\
+          ExampleMod\
+            mod.json
+            main.lua
+        HogwartsDevTools.log</code></pre></div>
+  <p>To remove it, delete the <code>HogwartsDevTools</code> folder. To remove UE4SS too, delete <code>dwmapi.dll</code> and the <code>ue4ss</code> folder.</p>
+</section>
+
+<section id="keys">
+  <h2>Keys</h2>
+  <p>F1 to F4 switch spell sets in the game, so the mod stays off those. Every key can be changed in <code>Scripts\config.lua</code>.</p>
+  <table><tbody><tr><td><kbd>F5</kbd></td><td>Dev panel: map, FPS, positions, what's on</td></tr><tr><td><kbd>F6</kbd></td><td>Info boxes over NPC heads</td></tr><tr><td><kbd>F7</kbd></td><td>Noclip</td></tr><tr><td><kbd>F8</kbd></td><td>Freecam (mouse wheel changes speed)</td></tr><tr><td><kbd>F9</kbd></td><td>Write everything about the NPC you look at to the log</td></tr><tr><td><kbd>F10</kbd></td><td>Write lock and puzzle door details to the log</td></tr><tr><td><kbd>F11</kbd></td><td>Solve the closest Arithmancy door, or open the closest lock</td></tr><tr><td><kbd>`</kbd></td><td>In-game Lua console</td></tr><tr><td><kbd>Insert</kbd></td><td>Trainer menu</td></tr><tr><td><kbd>Ctrl+F5</kbd></td><td>Game speed</td></tr><tr><td><kbd>Ctrl+F6</kbd></td><td>Freeze every NPC, you keep moving</td></tr><tr><td><kbd>Ctrl+F7 / F8</kbd></td><td>Time of day back / forward</td></tr><tr><td><kbd>Shift+F5</kbd></td><td>Freeze the NPC you look at</td></tr><tr><td><kbd>Shift+F6</kbd></td><td>Heal them</td></tr><tr><td><kbd>Shift+F7</kbd></td><td>Knock them out</td></tr><tr><td><kbd>Shift+F8</kbd></td><td>Bring them to you</td></tr><tr><td><kbd>Ctrl+F9</kbd></td><td>Full reflection dump of the game (.jmap)</td></tr></tbody></table>
+</section>
+
+<section id="console">
+  <h2>Console</h2>
+  <p>With <code>ConsoleEnabled = 1</code> a Windows console window opens next to the game. Click into it, type Lua, press Enter. The result prints right there. The <kbd>`</kbd> key opens the same console inside the game, with Up/Down for history.</p>
+  <p>Anything that returns a value gets printed, so <code>Ext.Time.GetHour()</code> is enough, no <code>print</code> needed. Variables you set stay around for the next line.</p>
+  <table><tbody>
+    <tr><td><code>help</code></td><td>Every command and function. <code>help npc</code> filters</td></tr>
+    <tr><td><code>mods</code></td><td>Installed script mods and whether they loaded</td></tr>
+    <tr><td><code>reload</code> / <code>reload You.MyMod</code></td><td>Reload all script mods or one</td></tr>
+    <tr><td><code>events</code></td><td>How many listeners each event has</td></tr>
+    <tr><td><code>history</code>, <code>clear</code>, <code>version</code></td><td>What they say</td></tr>
+  </tbody></table>
+  <p class="ol">Everyone within 30 m with health, behavior tree and distance</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">for _, n in ipairs(Ext.NPC.GetNearby(30)) do local i = Ext.NPC.Info(n) print(i.Name, i.Health, i.Task, string.format("%.1f m", i.Distance or 0)) end</code></pre></div><p class="ol">Jump to 9 in the evening</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">Ext.Time.SetHour(21)</code></pre></div><p class="ol">Freeze the world and fly the camera around it</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">Ext.Time.FreezeNPCs(true) Ext.Camera.Freecam(true)</code></pre></div><p class="ol">Every property and function of the NPC you look at</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">Ext.Dump(Ext.NPC.GetTarget())</code></pre></div><p class="ol">What you can call on your own character</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">Ext.Reflection.GetFunctions(Ext.Player.Get())</code></pre></div><p class="ol">Print your health every second</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">Ext.Timer.RepeatEvery(1000, function() print(Ext.Player.GetHealth()) end)</code></pre></div>
+</section>
+
+<section id="scriptmods">
+  <h2>Script mods</h2>
+  <p>A script mod is a folder in <code>HogwartsDevTools\ScriptMods</code> with a <code>mod.json</code> and a <code>main.lua</code>. Copy <code>ExampleMod</code> to start.</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre><code class="json">{
+    "ID": "You.MyMod",
+    "Name": "My Mod",
+    "Author": "You",
+    "Version": "1.0.0",
+    "EntryPoint": "main.lua",
+    "Dependencies": [],
+    "Enabled": true
+}</code></pre></div>
+  <ul>
+    <li>Mods load when the game starts. Dependencies load first, a missing one is logged and that mod is skipped.</li>
+    <li>Each mod gets <code>Ext</code>, a <code>MOD</code> table with its own ID, name and folder, and <code>print</code>, which writes to the log with the mod's ID in front.</li>
+    <li><code>require("utils")</code> loads <code>utils.lua</code> from the mod's own folder.</li>
+    <li><code>Ext.Mod.GetData()</code> gives you a table that's saved to <code>data.lua</code> in your folder when you call <code>Ext.Mod.SaveData()</code>.</li>
+    <li><code>reload You.MyMod</code> removes everything the mod registered (events, timers, keys), runs its <code>OnUnload</code> function if it has one, and loads it again.</li>
+    <li>If a callback throws an error, the error and the line go to the log with the mod's ID, and that callback is switched off. The rest keeps running.</li>
+  </ul>
+</section>
+
+<section id="events">
+  <h2>Events</h2>
+  <p>Subscribe with <code>Ext.Events.Name:Subscribe(function(...) end)</code>. It returns an id for <code>:Unsubscribe(id)</code>.</p>
+  <table><thead><tr><th>Event</th><th>Gets</th><th>When</th></tr></thead><tbody><tr><td><code>Tick</code></td><td><code>fn(dt)</code></td><td>every frame</td></tr><tr><td><code>SessionLoaded</code></td><td><code>fn(mapName)</code></td><td>the player is in the world (after start or a loading screen)</td></tr><tr><td><code>MapChanged</code></td><td><code>fn(old, new)</code></td><td>a different map is loaded</td></tr><tr><td><code>NPCSpawned</code></td><td><code>fn(npc)</code></td><td>a character appeared near you (loaded in)</td></tr><tr><td><code>NPCDespawned</code></td><td><code>fn(name)</code></td><td>a character went away (unloaded). Gets its name, the object is gone</td></tr><tr><td><code>NPCDied</code></td><td><code>fn(npc)</code></td><td>a character's health reached 0</td></tr><tr><td><code>PlayerHealthChanged</code></td><td><code>fn(old, new)</code></td><td>your health changed</td></tr><tr><td><code>PlayerDied</code></td><td><code>fn()</code></td><td>your health reached 0</td></tr><tr><td><code>HourChanged</code></td><td><code>fn(old, new)</code></td><td>the in-game hour changed</td></tr><tr><td><code>ModLoaded</code></td><td><code>fn(id)</code></td><td>a script mod finished loading</td></tr><tr><td><code>ModUnloaded</code></td><td><code>fn(id)</code></td><td>a script mod was unloaded</td></tr></tbody></table>
+  <p class="note">The mod doesn't hook game functions, that crashed the game. Events come from checking the game a few times a second, so they can arrive up to a second late. Only events someone listens to get checked.</p>
+</section>
+
+<section id="api">
+  <h2>API</h2>
+  <p>Functions return plain Lua values, or game objects you can pass back in. Positions are in centimeters, distances from <code>Ext.NPC.Info</code> in meters.</p>
+  <h3 id="api-player">Player</h3><table class="api"><tbody><tr><td><code>Ext.Player.Get()</code></td><td>the player character</td></tr><tr><td><code>Ext.Player.GetPosition()</code></td><td>{X, Y, Z} in cm</td></tr><tr><td><code>Ext.Player.Teleport(x, y, z)</code></td><td>move the player (cm, or one {X,Y,Z} table)</td></tr><tr><td><code>Ext.Player.GetHealth()</code></td><td>health, max health</td></tr><tr><td><code>Ext.Player.Heal()</code></td><td>full health</td></tr><tr><td><code>Ext.Player.SetHealth(n)</code></td><td>set health (if the game takes a plain number)</td></tr></tbody></table>
+<h3 id="api-npc">NPC</h3><table class="api"><tbody><tr><td><code>Ext.NPC.GetAll()</code></td><td>every loaded character but you, closest first</td></tr><tr><td><code>Ext.NPC.GetNearby(meters)</code></td><td>characters within this range, closest first</td></tr><tr><td><code>Ext.NPC.GetTarget()</code></td><td>the character in the middle of the screen</td></tr><tr><td><code>Ext.NPC.Info(npc)</code></td><td>table with name, actor, health, state, task, animation, distance</td></tr><tr><td><code>Ext.NPC.GetName(npc)</code></td><td>display name</td></tr><tr><td><code>Ext.NPC.GetHealth(npc)</code></td><td>health, max health</td></tr><tr><td><code>Ext.NPC.Teleport(npc, x, y, z)</code></td><td>move a character</td></tr><tr><td><code>Ext.NPC.Freeze(npc, on)</code></td><td>freeze (true) or unfreeze (false)</td></tr><tr><td><code>Ext.NPC.Heal(npc)</code></td><td>full health</td></tr><tr><td><code>Ext.NPC.KnockOut()</code></td><td>knock out the one in the middle of the screen</td></tr><tr><td><code>Ext.NPC.Bring()</code></td><td>put the one in the middle of the screen in front of you</td></tr></tbody></table>
+<h3 id="api-time">Time</h3><table class="api"><tbody><tr><td><code>Ext.Time.GetHour()</code></td><td>hour of the day</td></tr><tr><td><code>Ext.Time.SetHour(h)</code></td><td>jump forward to this hour (0 to 23)</td></tr><tr><td><code>Ext.Time.AddHours(h)</code></td><td>move the clock forward</td></tr><tr><td><code>Ext.Time.SetSpeed(x)</code></td><td>game speed, 1 is normal</td></tr><tr><td><code>Ext.Time.FreezeNPCs(on)</code></td><td>freeze everyone but you</td></tr></tbody></table>
+<h3 id="api-world">World</h3><table class="api"><tbody><tr><td><code>Ext.World.GetMap()</code></td><td>current map name</td></tr><tr><td><code>Ext.World.Find(className)</code></td><td>all objects of a class (slow, walks every object)</td></tr><tr><td><code>Ext.World.FindFirst(className)</code></td><td>first object of a class (slow)</td></tr><tr><td><code>Ext.World.OpenLock()</code></td><td>open the closest lock or solve the closest Arithmancy door</td></tr></tbody></table>
+<h3 id="api-camera">Camera</h3><table class="api"><tbody><tr><td><code>Ext.Camera.Freecam(on)</code></td><td>freecam on or off</td></tr><tr><td><code>Ext.Camera.GetPosition()</code></td><td>camera position</td></tr></tbody></table>
+<h3 id="api-debug">Debug</h3><table class="api"><tbody><tr><td><code>Ext.Debug.Noclip(on)</code></td><td>noclip on or off</td></tr><tr><td><code>Ext.Debug.Overlay(on)</code></td><td>NPC overlay on or off</td></tr></tbody></table>
+<h3 id="api-log">Log</h3><table class="api"><tbody><tr><td><code>Ext.Log.Info(msg)</code></td><td>write to the mod log</td></tr><tr><td><code>Ext.Log.Warn(msg)</code></td><td>write a warning to the mod log</td></tr><tr><td><code>Ext.Log.Error(msg)</code></td><td>write an error to the mod log</td></tr><tr><td><code>Ext.Log.Path()</code></td><td>where HogwartsDevTools.log is</td></tr></tbody></table>
+<h3 id="api-other">Helpers</h3><table class="api"><tbody><tr><td><code>Ext.Dump(value)</code></td><td>print a table, or every property and function of a game object</td></tr><tr><td><code>Ext.Str(value)</code></td><td>value as readable text</td></tr></tbody></table>
+<h3 id="api-reflection">Reflection</h3><table class="api"><tbody><tr><td><code>Ext.Reflection.GetClass(obj)</code></td><td>class name</td></tr><tr><td><code>Ext.Reflection.GetClassChain(obj)</code></td><td>class &gt; parent &gt; ...</td></tr><tr><td><code>Ext.Reflection.GetProperties(obj)</code></td><td>list of property names</td></tr><tr><td><code>Ext.Reflection.GetFunctions(obj)</code></td><td>list of function names</td></tr><tr><td><code>Ext.Reflection.GetParams(obj, fname)</code></td><td>parameters of one function</td></tr><tr><td><code>Ext.Reflection.IsValid(obj)</code></td><td>still alive?</td></tr></tbody></table>
+<h3 id="api-timer">Timer</h3><table class="api"><tbody><tr><td><code>Ext.Timer.WaitFor(ms, fn)</code></td><td>run fn once after ms, returns an id</td></tr><tr><td><code>Ext.Timer.RepeatEvery(ms, fn)</code></td><td>run fn every ms, returns an id</td></tr><tr><td><code>Ext.Timer.Cancel(id)</code></td><td>stop a timer</td></tr></tbody></table>
+<h3 id="api-events">Events</h3><table class="api"><tbody><tr><td><code>Ext.Events.Tick:Subscribe(fn)</code></td><td>fn(dt) every frame</td></tr><tr><td><code>Ext.Events.SessionLoaded:Subscribe(fn)</code></td><td>fn(mapName) the player is in the world (after start or a loading screen)</td></tr><tr><td><code>Ext.Events.MapChanged:Subscribe(fn)</code></td><td>fn(old, new) a different map is loaded</td></tr><tr><td><code>Ext.Events.NPCSpawned:Subscribe(fn)</code></td><td>fn(npc) a character appeared near you (loaded in)</td></tr><tr><td><code>Ext.Events.NPCDespawned:Subscribe(fn)</code></td><td>fn(name) a character went away (unloaded). Gets its name, the object is gone</td></tr><tr><td><code>Ext.Events.NPCDied:Subscribe(fn)</code></td><td>fn(npc) a character's health reached 0</td></tr><tr><td><code>Ext.Events.PlayerHealthChanged:Subscribe(fn)</code></td><td>fn(old, new) your health changed</td></tr><tr><td><code>Ext.Events.PlayerDied:Subscribe(fn)</code></td><td>fn() your health reached 0</td></tr><tr><td><code>Ext.Events.HourChanged:Subscribe(fn)</code></td><td>fn(old, new) the in-game hour changed</td></tr><tr><td><code>Ext.Events.ModLoaded:Subscribe(fn)</code></td><td>fn(id) a script mod finished loading</td></tr><tr><td><code>Ext.Events.ModUnloaded:Subscribe(fn)</code></td><td>fn(id) a script mod was unloaded</td></tr><tr><td><code>Ext.Events.X:Unsubscribe(id)</code></td><td>stop listening (Subscribe returns the id)</td></tr></tbody></table>
+<h3 id="api-input">Input</h3><table class="api"><tbody><tr><td><code>Ext.Input.Bind(key, fn, modifier)</code></td><td>run fn on a key, like "J" or "F12", modifier "CONTROL"/"SHIFT"/"ALT"</td></tr><tr><td><code>Ext.Input.Unbind(id)</code></td><td>remove a key bind</td></tr></tbody></table>
+<h3 id="api-mod">Mod</h3><table class="api"><tbody><tr><td><code>Ext.Mod.List()</code></td><td>installed script mods</td></tr><tr><td><code>Ext.Mod.Reload(id)</code></td><td>reload one script mod, or all with no id</td></tr><tr><td><code>Ext.Mod.Unload(id)</code></td><td>unload a script mod</td></tr><tr><td><code>Ext.Mod.GetData()</code></td><td>a table that's kept between sessions (inside a script mod)</td></tr><tr><td><code>Ext.Mod.SaveData()</code></td><td>write that table to disk</td></tr></tbody></table>
+</section>
+
+<section id="recipes">
+  <h2>Things to try</h2>
+  <p>Each of these is a whole <code>main.lua</code>. Make a folder in <code>ScriptMods</code>, add a <code>mod.json</code>, paste one in, type <code>reload</code>.</p>
+  <div class="recipe"><h3>Bookmarks</h3><p>Save a spot and come back to it, even after a restart.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">-- Ctrl+B saves where you stand, Ctrl+N takes you back. Survives restarts.
+local data = Ext.Mod.GetData()
+
+Ext.Input.Bind("B", function()
+    data.mark = Ext.Player.GetPosition()
+    Ext.Mod.SaveData()
+    print("saved this spot")
+end, "CONTROL")
+
+Ext.Input.Bind("N", function()
+    if data.mark then Ext.Player.Teleport(data.mark) end
+end, "CONTROL")</code></pre></div></div><div class="recipe"><h3>Bullet time</h3><p>The game slows down when you're about to lose.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">-- Drop under 30% health and the world slows down for 3 seconds.
+Ext.Events.PlayerHealthChanged:Subscribe(function(old, new)
+    local _, max = Ext.Player.GetHealth()
+    if max and new &lt; old and new &lt; max * 0.3 then
+        Ext.Time.SetSpeed(0.3)
+        Ext.Timer.WaitFor(3000, function() Ext.Time.SetSpeed(1) end)
+    end
+end)</code></pre></div></div><div class="recipe"><h3>Bodyguard</h3><p>Pick any NPC and they keep up with you.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">-- Look at someone and press Ctrl+G. They keep showing up next to you.
+local guard
+
+Ext.Input.Bind("G", function()
+    guard = Ext.NPC.GetTarget()
+    print(guard and ("following you: " .. Ext.NPC.GetName(guard)) or "nobody in the middle of the screen")
+end, "CONTROL")
+
+Ext.Timer.RepeatEvery(2000, function()
+    if not guard or not Ext.Reflection.IsValid(guard) then return end
+    local info = Ext.NPC.Info(guard)
+    if info and info.Distance and info.Distance &gt; 6 then
+        local me = Ext.Player.GetPosition()
+        Ext.NPC.Teleport(guard, me.X + 200, me.Y, me.Z)
+    end
+end)</code></pre></div></div><div class="recipe"><h3>Tally</h3><p>Keeps count of who you took down, across sessions.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">-- Counts who you've taken down, kept between sessions.
+local data = Ext.Mod.GetData()
+data.downed = data.downed or {}
+
+Ext.Events.NPCDied:Subscribe(function(npc)
+    local name = Ext.NPC.GetName(npc)
+    data.downed[name] = (data.downed[name] or 0) + 1
+    Ext.Mod.SaveData()
+    print(name .. " down, " .. data.downed[name] .. " so far")
+end)</code></pre></div></div><div class="recipe"><h3>Crowd count</h3><p>How busy each place is after a loading screen.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="lua">-- After each loading screen, how many characters are around.
+Ext.Events.SessionLoaded:Subscribe(function(map)
+    Ext.Timer.WaitFor(5000, function()
+        print(map .. ": " .. #Ext.NPC.GetAll() .. " characters loaded")
+    end)
+end)</code></pre></div></div>
+</section>
+
+<section id="limits">
+  <h2>Good to know</h2>
+  <ul>
+    <li>Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0. Single player only.</li>
+    <li>The game moves time forward only, so going back an hour skips ahead 23 hours, like waiting would.</li>
+    <li>The game itself writes no log, its release build has logging stripped out. The mod log has everything that does exist.</li>
+    <li>Gold, XP, spells, inventory and quests aren't in the API yet.</li>
+    <li>LOD in the overlay is only a forced LOD, the real one isn't readable from Lua.</li>
+    <li>Knocking out story characters might confuse a quest. Save first.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Made by Serofix. The source code is public. See <a href="https://github.com/Serofix-code/HogwartsDevTools/blob/main/LICENSE">LICENSE</a> for what you can do with it.</p>
+  <p>Fan made, not affiliated with Warner Bros. Games or Avalanche Software. You need your own copy of the game. Runs on <a href="https://github.com/UE4SS-RE/RE-UE4SS">UE4SS</a>, made by the UE4SS team.</p>
+</footer>
+</main>
+</div>
+<script>
+// Copy buttons
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
+  navigator.clipboard.writeText(b.nextElementSibling.innerText).then(() => {
+    b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200);
+  });
+}));
+// Small Lua highlighter
+const KW = /\b(local|function|end|if|then|else|elseif|for|in|do|return|and|or|not|nil|true|false|while)\b/g;
+document.querySelectorAll('code.lua').forEach(el => {
+  const src = el.textContent;
+  const out = [];
+  const re = /(--[^\n]*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\bExt\.[A-Za-z.]+)|(\b\d+(?:\.\d+)?\b)/g;
+  let last = 0, m;
+  const plain = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(KW, '<span class="kw">$1</span>');
+  const safe = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  while ((m = re.exec(src))) {
+    out.push(plain(src.slice(last, m.index)));
+    const cls = m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'ext' : 'num';
+    out.push('<span class="' + cls + '">' + safe(m[0]) + '</span>');
+    last = re.lastIndex;
+  }
+  out.push(plain(src.slice(last)));
+  el.innerHTML = out.join('');
+});
+// Highlight the section you're in
+const links = [...document.querySelectorAll('nav a.l:not(.sub)')];
+const obs = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) links.forEach(l => l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id));
+}), { rootMargin: '-40% 0px -55% 0px' });
+document.querySelectorAll('section').forEach(s => obs.observe(s));
+</script>
+</body>
+</html>

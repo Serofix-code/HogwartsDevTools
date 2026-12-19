@@ -4,3 +4,4 @@ dist/
 HogwartsDevTools*.log
 last_crash.txt
 mod/HogwartsDevTools/ScriptMods/*/data.lua
+tools/docs/api.tsv
