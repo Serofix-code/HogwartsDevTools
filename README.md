@@ -1,6 +1,6 @@
 # HogwartsDevTools
 
-A UE4SS Lua mod for Hogwarts Legacy that adds a few dev tools: a debug panel, info boxes over NPC heads, noclip, a freecam and an instant lock opener.
+A UE4SS Lua mod for Hogwarts Legacy that adds a few dev tools: a debug panel, info boxes over NPC heads, noclip, a freecam, an instant lock opener and an Arithmancy door solver.
 
 Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0.
 
@@ -13,8 +13,8 @@ Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0.
 | F7 | Noclip. WASD to move, Space/E up, Ctrl/Q down, Shift fast, Alt slow |
 | F8 | Freecam with the same controls. Mouse wheel changes the speed |
 | F9 | Writes everything about the NPC in the middle of the screen to `UE4SS.log` |
-| F10 | Writes the lock and lock manager details to `UE4SS.log` |
-| F11 | Opens the closest locked door or chest (6 m) |
+| F10 | Writes lock and nearby puzzle door details to `UE4SS.log` |
+| F11 | Solves the closest Arithmancy door, or else opens the closest locked door or chest (6 m) |
 | Ctrl+F9 | Full `.jmap` reflection dump of the game. Takes a while |
 
 F1 to F4 switch spell sets in the game, so the mod stays off those. You can change every key in `config.lua`.
@@ -41,7 +41,7 @@ To remove it, delete the `HogwartsDevTools` folder. To remove UE4SS too, delete 
 
 ## Settings
 
-Everything is in `Scripts/config.lua`: keys, overlay range and size, which overlay lines to show, noclip and freecam speed, mouse sensitivity, and how F11 opens locks. Set `respect_alohomora_level = true` if you only want F11 to open locks your Alohomora level allows.
+Everything is in `Scripts/config.lua`: keys, overlay range and size, which overlay lines to show, noclip and freecam speed, mouse sensitivity, and how far F11 reaches and how it opens locks. Set `respect_alohomora_level = true` if you only want F11 to open locks your Alohomora level allows.
 
 With `EnableHotReloadSystem = 1` in the UE4SS settings, Ctrl+R reloads the mod after you change something. Turn the panel and overlay off first, or the old boxes stay on screen until you restart.
 

@@ -22,7 +22,34 @@ local SIMPLE = { FloatProperty = true, DoubleProperty = true, IntProperty = true
     BoolProperty = true, NameProperty = true, StrProperty = true, EnumProperty = true, Int8Property = true,
     UInt16Property = true, UInt32Property = true, Int64Property = true, ObjectProperty = true }
 
+local function elem_string(e)
+    if type(e) == "userdata" and e.get then e = U.try(function() return e:get() end) end
+    local t = type(e)
+    if t == "number" or t == "boolean" or t == "string" then return tostring(e) end
+    if U.valid(e) then return U.try(function() return e:GetFName():ToString() end) or "?" end
+    return "?"
+end
+
+local function array_string(obj, pname)
+    local arr = U.try(function() return obj[pname] end)
+    if arr == nil then return "" end
+    local items, n = {}, 0
+    if type(arr) == "table" then
+        n = #arr
+        for i = 1, math.min(n, 16) do items[#items + 1] = elem_string(arr[i]) end
+    else
+        n = U.try(function() return arr:GetArrayNum() end) or 0
+        U.try(function()
+            arr:ForEach(function(i, e)
+                if #items < 16 then items[#items + 1] = elem_string(e) end
+            end)
+        end)
+    end
+    return string.format(" [%d] %s%s", n, table.concat(items, ", "), n > 16 and ", ..." or "")
+end
+
 local function value_string(obj, pname, ptype)
+    if ptype == "ArrayProperty" then return array_string(obj, pname) end
     if not SIMPLE[ptype] then return "" end
     local v = U.try(function() return obj[pname] end)
     if v == nil then return "" end
@@ -169,6 +196,54 @@ function M.lockpick()
     end
     if not found then U.log("nothing lock related found, open the minigame first") end
     U.log("================ END LOCKPICK PROBE")
+end
+
+-- Also F10: dumps the closest puzzle door (Arithmancy for now) and the actors around it.
+function M.puzzle()
+    U.log("================ PUZZLE PROBE")
+    local pawn = U.pawn()
+    local ploc = pawn and U.try(function() return U.to_vec(pawn:K2_GetActorLocation()) end)
+    if not ploc then U.log("no player") return end
+
+    -- Everything within 15 m whose class name looks like a puzzle.
+    local near = {}
+    local actors, how = U.all_actors("/Script/Engine.Actor", "Actor")
+    for _, a in ipairs(actors) do
+        if U.valid(a) then
+            local cname = U.class_name(a)
+            local l = cname:lower()
+            if l:find("arith", 1, true) or l:find("puzzle", 1, true) or l:find("riddle", 1, true) then
+                local loc = U.try(function() return U.to_vec(a:K2_GetActorLocation()) end)
+                local d = loc and U.dist(loc, ploc)
+                if d and d < 1500 then near[#near + 1] = { a = a, d = d, cname = cname } end
+            end
+        end
+    end
+    table.sort(near, function(x, y) return x.d < y.d end)
+    U.log("%d actors searched via %s, %d puzzle actors within 15 m", #actors, how, #near)
+    for _, n in ipairs(near) do
+        U.log("  %.1f m  %s  (%s)", n.d / 100, n.a:GetFullName(), class_chain(n.a))
+    end
+
+    local seen = {}
+    for _, n in ipairs(near) do
+        if not seen[n.cname] then
+            seen[n.cname] = true
+            M.object(n.a, n.cname)
+            for _, c in ipairs(components(n.a)) do
+                U.log("component %s : %s", U.name(c), class_chain(c))
+                dump_props(c, "   ")
+                dump_functions(c, "   ")
+                local inst = U.try(function() return c:GetAnimInstance() end)
+                if U.valid(inst) then
+                    U.log("   anim instance: %s", class_chain(inst))
+                    dump_props(inst, "      ")
+                end
+            end
+        end
+    end
+    if #near == 0 then U.log("no puzzle actor near you, stand at the door and try again") end
+    U.log("================ END PUZZLE PROBE")
 end
 
 function M.run(target)

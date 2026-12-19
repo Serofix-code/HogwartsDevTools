@@ -9,8 +9,9 @@ local overlay = require("overlay")
 local inspect = require("inspect")
 local ui = require("ui")
 local lockpick = require("lockpick")
+local arithmancy = require("arithmancy")
 
-local VERSION = "0.3.0"
+local VERSION = "0.4.0"
 
 local panel_on = false
 local fps = 60
@@ -122,8 +123,11 @@ bind(cfg.keys.overlay, overlay.toggle)
 bind(cfg.keys.noclip, noclip.toggle)
 bind(cfg.keys.freecam, freecam.toggle)
 bind(cfg.keys.inspect, function() inspect.run() end)
-bind(cfg.keys.lockprobe, function() inspect.lockpick() end)
-bind(cfg.keys.unlock, lockpick.unlock_closest)
+bind(cfg.keys.lockprobe, function() inspect.lockpick() inspect.puzzle() end)
+bind(cfg.keys.unlock, function()
+    -- An unsolved Arithmancy door in range wins, otherwise the closest lock.
+    if not arithmancy.solve_closest() then lockpick.unlock_closest() end
+end)
 
 -- Lock hooks need the game's native classes, so set up once they exist.
 local lock_setup_done = false

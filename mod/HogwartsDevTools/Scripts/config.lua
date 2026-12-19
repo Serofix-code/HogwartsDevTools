@@ -10,8 +10,8 @@ return {
         noclip  = "F7",   -- fly through walls
         freecam = "F8",   -- detached camera, the player stays put
         inspect = "F9",   -- write details of the NPC you look at into UE4SS.log
-        lockprobe = "F10", -- write details of the open lockpick minigame into UE4SS.log
-        unlock  = "F11",  -- open the closest locked lock (range in lockpick below)
+        lockprobe = "F10", -- write lock and nearby puzzle door details into UE4SS.log
+        unlock  = "F11",  -- solve the closest Arithmancy door, or open the closest lock
     },
 
     overlay = {
@@ -49,7 +49,7 @@ return {
     },
 
     lockpick = {
-        range_m = 6,                     -- F11 opens the closest locked lock within this range
+        range_m = 6,                     -- F11 looks this far for a door or lock
         respect_alohomora_level = false, -- true: only open locks your Alohomora level allows
         open_door = true,                -- also swing the door or lid open
         throw_lock = true,               -- the padlock pops off like after the minigame

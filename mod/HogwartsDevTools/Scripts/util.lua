@@ -118,14 +118,15 @@ end
 
 -- All Character actors in the world. Uses the world's actor list (GetAllActorsOfClass),
 -- which is far smaller than the global object array FindAllOf walks here.
-function M.all_characters()
+-- All actors of a class, fast. On this game FindAllOf walks every object, so it's only the fallback.
+function M.all_actors(class_path, short_name)
     local world = M.world()
     local gs = M.cdo("/Script/Engine.Default__GameplayStatics")
-    local char_class = M.class("/Script/Engine.Character")
-    if world and gs and char_class then
+    local cls = M.class(class_path)
+    if world and gs and cls then
         local out = {}
         local ok = M.try_logged("GetAllActorsOfClass", function()
-            gs:GetAllActorsOfClass(world, char_class, out)
+            gs:GetAllActorsOfClass(world, cls, out)
             return true
         end)
         if ok and #out > 0 then
@@ -138,7 +139,11 @@ function M.all_characters()
             return list, "GetAllActorsOfClass"
         end
     end
-    return FindAllOf("Character") or {}, "FindAllOf"
+    return FindAllOf(short_name) or {}, "FindAllOf"
+end
+
+function M.all_characters()
+    return M.all_actors("/Script/Engine.Character", "Character")
 end
 
 -- "BP_Sebastian_C_142" -> "Sebastian"
