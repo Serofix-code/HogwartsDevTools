@@ -224,6 +224,18 @@ function M.fly_input(pc, rot)
     return { X = mx / len, Y = my / len, Z = mz / len }, mult
 end
 
+-- The HogwartsDevTools folder (the one with Scripts in it).
+function M.mod_dir()
+    local src = debug.getinfo(1, "S").source or ""
+    src = src:gsub("^@", ""):gsub("/", "\\")
+    return src:match("^(.*)\\Scripts\\[^\\]+$") or "."
+end
+
+-- A stable id for a game object. Two Lua values for the same object aren't always ==.
+function M.id(o)
+    return M.try(function() return o:GetAddress() end) or M.try(function() return o:GetFullName() end)
+end
+
 ---------------------------------------------------------------- calling game functions safely
 
 -- The UFunction called fname on obj's class chain, or nil.

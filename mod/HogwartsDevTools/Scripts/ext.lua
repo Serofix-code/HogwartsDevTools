@@ -170,6 +170,13 @@ def("Debug.Overlay", "(on)", "NPC overlay on or off", function(on)
     return overlay.on
 end)
 
+---------------------------------------------------------------- Log
+
+def("Log.Info", "(msg)", "write to the mod log", function(msg) U.log("[info] %s", tostring(msg)) end)
+def("Log.Warn", "(msg)", "write a warning to the mod log", function(msg) U.log("[warn] %s", tostring(msg)) end)
+def("Log.Error", "(msg)", "write an error to the mod log", function(msg) U.log("[error] %s", tostring(msg)) end)
+def("Log.Path", "()", "where HogwartsDevTools.log is", function() return require("logfile").path end)
+
 ---------------------------------------------------------------- Reflection
 
 def("Dump", "(value)", "print a table, or every property and function of a game object", function(v)
@@ -206,60 +213,41 @@ def("Reflection.GetParams", "(obj, fname)", "parameters of one function", functi
 end)
 def("Reflection.IsValid", "(obj)", "still alive?", function(o) return U.valid(o) end)
 
----------------------------------------------------------------- Timers and events
+---------------------------------------------------------------- Timers, events, keys, mods
 
-local timers, next_timer = {}, 1
+local events = require("events")
+local scriptmods = require("scriptmods")
 
 def("Timer.WaitFor", "(ms, fn)", "run fn once after ms, returns an id", function(ms, fn)
-    local id = next_timer
-    next_timer = next_timer + 1
-    timers[id] = { at = os.clock() + ms / 1000, fn = fn }
-    return id
+    return events.timer(ms, fn, false)
 end)
 def("Timer.RepeatEvery", "(ms, fn)", "run fn every ms, returns an id", function(ms, fn)
-    local id = next_timer
-    next_timer = next_timer + 1
-    timers[id] = { at = os.clock() + ms / 1000, every = ms / 1000, fn = fn }
-    return id
+    return events.timer(ms, fn, true)
 end)
-def("Timer.Cancel", "(id)", "stop a timer", function(id) timers[id] = nil end)
-def("Timer.CancelAll", "()", "stop every timer", function() timers = {} end)
+def("Timer.Cancel", "(id)", "stop a timer", function(id) events.cancel(id) end)
 
-local tick_subs = {}
-Ext.Events = { Tick = {} }
-function Ext.Events.Tick:Subscribe(fn)
-    tick_subs[#tick_subs + 1] = fn
-    return #tick_subs
+Ext.Events = events.events
+for _, e in ipairs(events.list) do
+    DOC[#DOC + 1] = { "Ext.Events." .. e[1] .. ":Subscribe(fn)", "fn" .. e[2] .. " " .. e[3] }
 end
-function Ext.Events.Tick:Unsubscribe(id) tick_subs[id] = false end
-DOC[#DOC + 1] = { "Ext.Events.Tick:Subscribe(fn)", "fn(dt) every frame, returns an id for :Unsubscribe(id)" }
+DOC[#DOC + 1] = { "Ext.Events.X:Unsubscribe(id)", "stop listening (Subscribe returns the id)" }
 
--- Called every frame from main. Errors turn the timer or subscriber off instead of spamming.
-function Ext._tick(dt)
-    local now = os.clock()
-    for id, t in pairs(timers) do
-        if now >= t.at then
-            local ok, err = pcall(t.fn)
-            if not ok then
-                U.log("timer %d error, stopped: %s", id, tostring(err))
-                timers[id] = nil
-            elseif t.every then
-                t.at = now + t.every
-            else
-                timers[id] = nil
-            end
-        end
-    end
-    for i, fn in ipairs(tick_subs) do
-        if fn then
-            local ok, err = pcall(fn, dt)
-            if not ok then
-                U.log("Tick subscriber %d error, removed: %s", i, tostring(err))
-                tick_subs[i] = false
-            end
-        end
-    end
+def("Input.Bind", "(key, fn, modifier)", "run fn on a key, like \"J\" or \"F12\", modifier \"CONTROL\"/\"SHIFT\"/\"ALT\"",
+    function(key, fn, modifier) return events.bind_key(key, fn, modifier) end)
+def("Input.Unbind", "(id)", "remove a key bind", function(id) events.unbind_key(id) end)
+
+local function owner_mod()
+    local id = events.current_owner
+    if not scriptmods.mods[id] then error("only works inside a script mod", 3) end
+    return id
 end
+def("Mod.List", "()", "installed script mods", function() return scriptmods.list_text() end)
+def("Mod.Reload", "(id)", "reload one script mod, or all with no id", function(id) return scriptmods.reload(id) end)
+def("Mod.Unload", "(id)", "unload a script mod", function(id) return scriptmods.unload(id) end)
+def("Mod.GetData", "()", "a table that's kept between sessions (inside a script mod)", function()
+    return scriptmods.get_data(owner_mod())
+end)
+def("Mod.SaveData", "()", "write that table to disk", function() return scriptmods.save_data(owner_mod()) end)
 
 ---------------------------------------------------------------- printing values
 
@@ -300,5 +288,7 @@ function Ext.Help(filter)
     end
     return table.concat(lines, "\n")
 end
+
+scriptmods.init(Ext)
 
 return Ext

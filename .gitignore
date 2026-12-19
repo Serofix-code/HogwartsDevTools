@@ -1,3 +1,6 @@
 MODLOG.md
 dist/
 *.zip
+HogwartsDevTools*.log
+last_crash.txt
+mod/HogwartsDevTools/ScriptMods/*/data.lua

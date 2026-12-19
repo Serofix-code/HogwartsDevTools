@@ -3,6 +3,8 @@
 
 local U = require("util")
 local cfg = require("config")
+local logfile = require("logfile")
+logfile.start()
 local noclip = require("noclip")
 local freecam = require("freecam")
 local overlay = require("overlay")
@@ -13,10 +15,12 @@ local arithmancy = require("arithmancy")
 local timectl = require("timectl")
 local npcactions = require("npcactions")
 local Ext = require("ext")
+local events = require("events")
+local scriptmods = require("scriptmods")
 local console = require("console")
 local trainer = require("trainer")
 
-local VERSION = "0.6.0"
+local VERSION = "0.7.0"
 console.version = VERSION
 
 local panel_on = false
@@ -43,7 +47,7 @@ local function tick()
         if freecam.on then freecam.tick(dt) end
         if noclip.on then noclip.tick(dt, freecam.on) end
         if overlay.on then overlay.update() end
-        Ext._tick(dt)
+        events.tick(dt)
     end)
     if not ok then
         tick_errors = tick_errors + 1
@@ -181,6 +185,16 @@ if cfg.console.windows_console then
     if not ok then U.log("console window error: %s", tostring(err)) end
 end
 
+-- Game events: player and hour every 250 ms, NPCs every second.
+LoopInGameThreadWithDelay(250, function()
+    local ok, err = pcall(events.poll)
+    if not ok then U.log("event check error: %s", tostring(err)) end
+end)
+LoopInGameThreadWithDelay(1000, function()
+    local ok, err = pcall(events.poll_npcs)
+    if not ok then U.log("NPC event check error: %s", tostring(err)) end
+end)
+
 -- Lock setup needs the game's native classes, so it waits until they exist.
 local lock_setup_done = false
 LoopInGameThreadWithDelay(5000, function()
@@ -216,6 +230,7 @@ bind_mod(nk.bring, ModifierKey.SHIFT, "Shift", npcactions.bring)
 LoopInGameThreadWithDelay(1000, function()
     local ok, err = pcall(timectl.tick_slow)
     if not ok then U.log("time tick error: %s", tostring(err)) end
+    logfile.poll()
     ok, err = pcall(trainer.tick_slow)
     if not ok then U.log("trainer tick error: %s", tostring(err)) end
 end)
@@ -231,3 +246,9 @@ RegisterKeyBind(Key[cfg.keys.inspect], { ModifierKey.CONTROL }, function()
 end)
 
 U.log("loaded %s", VERSION)
+
+-- Script mods load last, so everything they use exists.
+do
+    local ok, err = pcall(scriptmods.load_all)
+    if not ok then U.log("script mods error: %s", tostring(err)) end
+end

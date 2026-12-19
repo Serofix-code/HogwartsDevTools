@@ -5,6 +5,7 @@ local U = require("util")
 local cfg = require("config")
 local ui = require("ui")
 local Ext = require("ext")
+local logfile = require("logfile")
 
 local M = { open = false }
 
@@ -37,6 +38,7 @@ local from_window = false
 
 local function out(s)
     add_line(s)
+    logfile.write("console", s)
     if from_window and win_out then
         win_out:write(tostring(s), "\n")
         win_out:flush()
@@ -45,6 +47,12 @@ local function out(s)
     end
     refresh()
 end
+
+-- UE4SS errors and crash summaries show up in the console too.
+logfile.on_line(function(msg)
+    add_line(msg)
+    refresh()
+end)
 
 -- Mod log lines show up in the console too.
 table.insert(U.log_sinks, function(msg)
@@ -116,12 +124,19 @@ end
 local BUILTIN = {
     help = function(arg)
         out("Type Lua and press Enter. Results are printed. Up/Down for history, ` or Esc closes.")
-        out("Commands: help [word], clear, version, history")
+        out("Commands: help [word], clear, version, history, mods, reload [mod id], events")
         out(Ext.Help(arg ~= "" and arg or nil))
     end,
     clear = function() lines = {} refresh() end,
     version = function() out("HogwartsDevTools " .. (M.version or "?") .. ", Lua " .. _VERSION) end,
     history = function() for i, h in ipairs(history) do out(i .. "  " .. h) end end,
+    mods = function() out(require("scriptmods").list_text()) end,
+    reload = function(arg)
+        local sm = require("scriptmods")
+        if arg ~= "" then sm.reload(arg) else sm.reload() end
+        out(sm.list_text())
+    end,
+    events = function() out(require("events").counts()) end,
 }
 
 function M.run(line, window)
@@ -138,8 +153,10 @@ function M.run_inner(line)
     if history[#history] ~= line then history[#history + 1] = line end
     hist_pos = nil
 
-    local word, rest = line:match("^(%a+)%s*(.*)$")
-    if word and BUILTIN[word] and not line:find("[%(%.=]") then
+    -- "reload Me.MyMod" is a command, "reload(...)" or "reload = 1" is Lua.
+    local word, rest = line:match("^(%a+)$")
+    if not word then word, rest = line:match("^(%a+)%s+([^=%(].*)$") end
+    if word and BUILTIN[word] then
         BUILTIN[word](rest or "")
         return
     end

@@ -66,6 +66,9 @@ function M.state(actor)
     else motion = "Running" end
     local stance = U.try(function() return actor.CurrentCreatureStance end)
     local gait = U.try(function() return actor.CurrentCreatureGait end)
+    -- On some characters these come back as objects, not numbers. Only show plain values.
+    if type(stance) ~= "number" then stance = nil end
+    if type(gait) ~= "number" then gait = nil end
     local extra = ""
     if stance and stance ~= 0 then extra = extra .. " stance " .. (STANCES[stance] or tostring(stance)) end
     if gait and gait ~= 0 then extra = extra .. " gait " .. tostring(gait) end

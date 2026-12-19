@@ -42,6 +42,34 @@ Ext.Timer.RepeatEvery(1000, function() print(Ext.Time.GetHour()) end)
 
 There's Ext.Player, Ext.NPC, Ext.Time, Ext.World, Ext.Camera, Ext.Debug, Ext.Reflection, Ext.Timer, Ext.Events.Tick and Ext.Dump so far. The game only moves time forward, so going back an hour skips ahead 23 hours like waiting would.
 
+## Script mods
+
+You can write your own Lua mods on top of this. Put a folder in `HogwartsDevTools\ScriptMods` with a `mod.json` and a `main.lua`. `ScriptMods\ExampleMod` is a working example to copy.
+
+```json
+{ "ID": "You.MyMod", "Name": "My Mod", "Author": "You", "Version": "1.0.0",
+  "EntryPoint": "main.lua", "Dependencies": [], "Enabled": true }
+```
+
+```lua
+Ext.Events.SessionLoaded:Subscribe(function(map) print("loaded into " .. map) end)
+Ext.Events.NPCDied:Subscribe(function(npc) print(Ext.NPC.GetName(npc) .. " went down") end)
+Ext.Events.HourChanged:Subscribe(function(old, new) print("it's " .. new .. ":00") end)
+Ext.Input.Bind("J", function() print(Ext.NPC.Info()) end, "CONTROL")
+
+local data = Ext.Mod.GetData()   -- kept between sessions
+data.count = (data.count or 0) + 1
+Ext.Mod.SaveData()
+```
+
+Mods load when the game starts, dependencies first. In the console, `mods` lists them and `reload You.MyMod` (or just `reload`) loads your changes without restarting. Everything a mod registered is removed on reload, and a function called `OnUnload` runs first if you have one. If a callback throws an error it's logged with the mod's ID and switched off, so one broken mod doesn't flood the log.
+
+Events: Tick, SessionLoaded, MapChanged, NPCSpawned, NPCDespawned, NPCDied, PlayerHealthChanged, PlayerDied, HourChanged, ModLoaded, ModUnloaded. They come from checking the game a few times a second, not from hooking game functions (that crashed the game), so they can arrive up to a second late. `help events` in the console lists their arguments.
+
+## Log
+
+Everything ends up in `HogwartsDevTools.log` in the mod folder: the mod's own messages, console commands and results, error lines UE4SS writes (from any mod), and a short summary of the game's last crash report when there's a new one. The game itself doesn't write a log, its release build has logging stripped out. The previous session's log is kept as `HogwartsDevTools.old.log`.
+
 ## Install
 
 1. Get [UE4SS](https://github.com/UE4SS-RE/RE-UE4SS/releases) 4.0.0 or newer and put `dwmapi.dll` and the `ue4ss` folder into `Hogwarts Legacy\Phoenix\Binaries\Win64`.

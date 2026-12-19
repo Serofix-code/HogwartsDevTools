@@ -1,0 +1,9 @@
+{
+    "ID": "Serofix.ExampleMod",
+    "Name": "Example Mod",
+    "Author": "Serofix",
+    "Version": "1.0.0",
+    "EntryPoint": "main.lua",
+    "Dependencies": [],
+    "Enabled": true
+}

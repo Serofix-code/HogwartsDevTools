@@ -126,23 +126,35 @@ local function target_for(fn)
     return U.valid(inst) and inst or nil, cname, false
 end
 
+-- Functions are looked up once. The Scheduler they're called on can come and go with
+-- loading screens, so that's looked up again when it's gone, at most every 10 seconds.
 local function lookup()
-    if tod.searched then return end
-    tod.searched = true
-    local t0 = os.clock()
+    if not tod.searched then
+        tod.searched = true
+        local t0 = os.clock()
+        for _, name in ipairs({ "AdvanceHours", "GetHourOfTheDay" }) do
+            local fn = find_function_object(name)
+            if fn then
+                tod[name] = { fn = fn, params = U.fn_params(fn), tried = os.clock() }
+                local obj, cname, lib = target_for(fn)
+                tod[name].obj = obj
+                U.log("time: %s found on %s%s %s, target %s", name, cname or "?", lib and " (library)" or "",
+                    U.fmt_params(tod[name].params), obj and U.name(obj) or "none yet")
+            else
+                U.log("time: %s not found", name)
+            end
+        end
+        U.log("time: lookup took %.0f ms", (os.clock() - t0) * 1000)
+        return
+    end
+    local now = os.clock()
     for _, name in ipairs({ "AdvanceHours", "GetHourOfTheDay" }) do
-        local fn = find_function_object(name)
-        if fn then
-            local obj, cname, lib = target_for(fn)
-            local params = U.fn_params(fn)
-            U.log("time: %s found on %s%s %s, target %s", name, cname, lib and " (library)" or "",
-                U.fmt_params(params), obj and U.name(obj) or "none")
-            tod[name] = { obj = obj, params = params }
-        else
-            U.log("time: %s not found", name)
+        local e = tod[name]
+        if e and not U.valid(e.obj) and now - e.tried > 10 then
+            e.tried = now
+            e.obj = target_for(e.fn)
         end
     end
-    U.log("time: lookup took %.0f ms", (os.clock() - t0) * 1000)
 end
 
 -- Builds the argument list from the logged signature: a world context object (if asked for)
