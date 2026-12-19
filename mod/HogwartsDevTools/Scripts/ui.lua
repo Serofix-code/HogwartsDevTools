@@ -10,6 +10,7 @@ local M = {}
 local VIS_COLLAPSED, VIS_HIT_TEST_INVISIBLE = 1, 3
 
 local root, tree, canvas
+M.generation = 0       -- goes up every time the widget is rebuilt, so other modules rebuild their parts
 local panel = nil      -- { border, text, shown }
 local labels = {}      -- { border, text, slot, shown, last_text }
 
@@ -69,6 +70,7 @@ local function build()
 
     root:AddToViewport(1000)
     root:SetVisibility(VIS_HIT_TEST_INVISIBLE)
+    M.generation = M.generation + 1
     U.log("ui built (%d label boxes)", #labels)
 end
 
@@ -130,6 +132,36 @@ function M.hide_labels()
     for i = 1, #labels do
         if labels[i].shown then set_shown(labels[i], false) end
     end
+end
+
+-- For other modules: a text box that starts hidden. Returns the same table as the labels.
+function M.make_box(text_size, color, bg)
+    if not M.ensure(false) then return nil end
+    return make_box(text_size, color, bg)
+end
+
+function M.show_box(box, shown) set_shown(box, shown) end
+function M.box_text(box, s) set_text(box, s) end
+
+-- A one line text input. Returns { border, input, slot }.
+function M.make_input(width)
+    if not M.ensure(false) then return nil end
+    local border = construct("/Script/UMG.Border", tree)
+    local input = construct("/Script/UMG.EditableTextBox", tree)
+    U.try(function() border:SetBrushColor({ R = 0, G = 0, B = 0, A = 0.85 }) end)
+    U.try(function() border:SetPadding({ Left = 4, Top = 2, Right = 4, Bottom = 2 }) end)
+    border:SetContent(input)
+    local slot = canvas:AddChildToCanvas(border)
+    U.try(function() slot:SetAutoSize(false) end)
+    U.try(function() slot:SetSize({ X = width, Y = 34 }) end)
+    border:SetVisibility(VIS_COLLAPSED)
+    return { border = border, input = input, slot = slot }
+end
+
+-- While something needs the keyboard (the console), children must be able to take focus.
+function M.set_interactive(on)
+    if not U.valid(root) then return end
+    U.try(function() root:SetVisibility(on and 4 or VIS_HIT_TEST_INVISIBLE) end)
 end
 
 function M.alive()

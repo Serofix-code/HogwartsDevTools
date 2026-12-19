@@ -2,8 +2,14 @@ local UEHelpers = require("UEHelpers")
 
 local M = {}
 
+-- Extra places log lines go to (the console adds itself here).
+M.log_sinks = {}
+
 function M.log(fmt, ...)
-    print("[HogwartsDevTools] " .. string.format(fmt, ...) .. "\n")
+    local ok, msg = pcall(string.format, fmt, ...)
+    if not ok then msg = tostring(fmt) end
+    print("[HogwartsDevTools] " .. msg .. "\n")
+    for _, sink in ipairs(M.log_sinks) do pcall(sink, msg) end
 end
 
 -- pcall that returns the value or nil. Failed reads should never take the mod down.
@@ -216,6 +222,62 @@ function M.fly_input(pc, rot)
     if M.key_down(pc, "LeftAlt") then mult = mult * 0.25 end
     if len < 0.001 then return nil, mult end
     return { X = mx / len, Y = my / len, Z = mz / len }, mult
+end
+
+---------------------------------------------------------------- calling game functions safely
+
+-- The UFunction called fname on obj's class chain, or nil.
+function M.find_function(obj, fname)
+    local found
+    local cls = M.try(function() return obj:GetClass() end)
+    while M.valid(cls) and not found do
+        M.try(function()
+            cls:ForEachFunction(function(f)
+                if not found and f:GetFName():ToString() == fname then found = f end
+            end)
+        end)
+        cls = M.try(function() return cls:GetSuperStruct() end)
+    end
+    return found
+end
+
+-- Parameters of a UFunction as { {name=, type=}, ... }, without the return value and without
+-- the local variables Blueprint functions list next to their parameters.
+function M.fn_params(fn)
+    local list = {}
+    M.try(function()
+        fn:ForEachProperty(function(p)
+            local n = p:GetFName():ToString()
+            if n ~= "ReturnValue" and not (n:find("^CallFunc_") or n:find("^K2Node_") or n:find("^Temp_")) then
+                local t = M.try(function() return p:GetClass():GetFName():ToString() end) or "?"
+                list[#list + 1] = { name = n, type = t }
+            end
+        end)
+    end)
+    return list
+end
+
+function M.fmt_params(list)
+    local parts = {}
+    for _, p in ipairs(list or {}) do parts[#parts + 1] = p.name .. ": " .. p.type end
+    return "(" .. table.concat(parts, ", ") .. ")"
+end
+
+local NUMBER = { FloatProperty = true, DoubleProperty = true, IntProperty = true }
+M.NUMBER = NUMBER
+
+-- Signature of obj.fname as a short string of kinds: "" for none, "n" per number,
+-- "o" per object, "b" per bool, "?" otherwise. nil if the function doesn't exist.
+function M.signature(obj, fname)
+    local fn = M.find_function(obj, fname)
+    if not fn then return nil end
+    local list = M.fn_params(fn)
+    local kinds = {}
+    for _, p in ipairs(list) do
+        kinds[#kinds + 1] = NUMBER[p.type] and "n" or (p.type == "ObjectProperty" and "o")
+            or (p.type == "BoolProperty" and "b") or "?"
+    end
+    return table.concat(kinds), list
 end
 
 return M

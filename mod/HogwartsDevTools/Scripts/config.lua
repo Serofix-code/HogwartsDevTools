@@ -11,7 +11,42 @@ return {
         freecam = "F8",   -- detached camera, the player stays put
         inspect = "F9",   -- write details of the NPC you look at into UE4SS.log
         lockprobe = "F10", -- write lock and nearby puzzle door details into UE4SS.log
+        console = "OEM_THREE", -- the ` / ~ key under Esc: Lua console
+        trainer = "INS",       -- Insert: trainer menu
         unlock  = "F11",  -- solve the closest Arithmancy door, or open the closest lock
+    },
+
+    -- Hold Ctrl with these for time controls.
+    time_keys = {
+        speed = "F5",         -- cycle game speed (see time.speeds)
+        freeze_all = "F6",    -- freeze every NPC and creature, you keep moving
+        hour_back = "F7",     -- time of day back
+        hour_forward = "F8",  -- time of day forward
+    },
+
+    -- Hold Shift with these to act on the NPC in the middle of the screen.
+    npc_keys = {
+        freeze = "F5",        -- freeze or unfreeze them
+        heal = "F6",          -- full health
+        knock_out = "F7",     -- health to 0 (story characters may not like this, save first)
+        bring = "F8",         -- put them 2 m in front of you
+    },
+
+    time = {
+        speeds = { 0.5, 0.25, 0.1, 2.0, 1.0 }, -- Ctrl+F5 steps through these
+        hour_step = 1,                         -- hours per Ctrl+F7 / Ctrl+F8
+    },
+
+    console = {
+        x = 20, y = 20,       -- top left corner
+        width = 1100,
+        lines = 22,           -- output lines shown
+        font_size = 11,
+    },
+
+    trainer = {
+        x = 20, y = 380,
+        font_size = 12,
     },
 
     overlay = {

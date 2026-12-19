@@ -160,6 +160,7 @@ local function pick_target()
     return best
 end
 
+M.pick_target = pick_target
 M.dump_props = dump_props
 M.dump_functions = dump_functions
 M.class_chain = class_chain

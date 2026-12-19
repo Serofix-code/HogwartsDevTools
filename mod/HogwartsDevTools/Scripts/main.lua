@@ -10,8 +10,14 @@ local inspect = require("inspect")
 local ui = require("ui")
 local lockpick = require("lockpick")
 local arithmancy = require("arithmancy")
+local timectl = require("timectl")
+local npcactions = require("npcactions")
+local Ext = require("ext")
+local console = require("console")
+local trainer = require("trainer")
 
-local VERSION = "0.4.0"
+local VERSION = "0.6.0"
+console.version = VERSION
 
 local panel_on = false
 local fps = 60
@@ -37,6 +43,7 @@ local function tick()
         if freecam.on then freecam.tick(dt) end
         if noclip.on then noclip.tick(dt, freecam.on) end
         if overlay.on then overlay.update() end
+        Ext._tick(dt)
     end)
     if not ok then
         tick_errors = tick_errors + 1
@@ -58,6 +65,7 @@ local function panel_text()
     local lines = {
         string.format("HogwartsDevTools %s   %s panel  %s overlay  %s noclip  %s freecam  %s inspect",
             VERSION, k.panel, k.overlay, k.noclip, k.freecam, k.inspect),
+        "` console   Insert trainer menu",
         string.format("Map: %s    FPS: %.0f", map_name, fps),
     }
     local function add(s) lines[#lines + 1] = s end
@@ -81,6 +89,13 @@ local function panel_text()
         freecam.on and string.format(" (%d cm/s, wheel changes it)", math.floor(freecam.speed or 0)) or ""))
     add(string.format("Overlay: %s   %d NPCs in range   scan %.1f ms",
         overlay.on and "ON" or "off", overlay.count, overlay.scan_time_ms or 0))
+    add(string.format("Time: speed %.2fx   NPCs frozen: %s%s",
+        timectl.speed, timectl.frozen and "ON" or "off",
+        timectl.hour and string.format("   hour %.1f", timectl.hour) or ""))
+    add(string.format("Ctrl+%s speed  Ctrl+%s freeze all  Ctrl+%s/%s hour -/+",
+        cfg.time_keys.speed, cfg.time_keys.freeze_all, cfg.time_keys.hour_back, cfg.time_keys.hour_forward))
+    add(string.format("Shift+%s freeze NPC  Shift+%s heal  Shift+%s knock out  Shift+%s bring here",
+        cfg.npc_keys.freeze, cfg.npc_keys.heal, cfg.npc_keys.knock_out, cfg.npc_keys.bring))
     return table.concat(lines, "\n")
 end
 
@@ -115,10 +130,42 @@ local function bind(name, fn)
     end)
 end
 
-bind(cfg.keys.panel, function()
+local function toggle_panel()
     panel_on = not panel_on
     if panel_on then ui.panel(panel_text()) else ui.panel(nil) end
+end
+bind(cfg.keys.panel, toggle_panel)
+
+trainer.init({
+    panel_on = function() return panel_on end,
+    panel_toggle = toggle_panel,
+    console_toggle = console.toggle,
+})
+bind(cfg.keys.console, console.toggle)
+bind(cfg.keys.trainer, function()
+    if console.open then return end
+    trainer.toggle()
 end)
+
+-- Enter, arrows and Esc only do something while the console or trainer is open,
+-- and they don't write "key" lines to the log.
+local function route(name, fn)
+    local key = Key[name]
+    if not key then return end
+    RegisterKeyBind(key, function()
+        if not console.open and not trainer.open then return end
+        ExecuteInGameThread(function()
+            local ok, err = pcall(fn)
+            if not ok then U.log("%s error: %s", name, tostring(err)) end
+        end)
+    end)
+end
+route("RETURN", function() if console.open then console.enter() else trainer.enter() end end)
+route("UP_ARROW", function() if console.open then console.history_step(-1) else trainer.up() end end)
+route("DOWN_ARROW", function() if console.open then console.history_step(1) else trainer.down() end end)
+route("LEFT_ARROW", function() if not console.open then trainer.left() end end)
+route("RIGHT_ARROW", function() if not console.open then trainer.right() end end)
+route("ESCAPE", function() if console.open then console.close() else trainer.close() end end)
 bind(cfg.keys.overlay, overlay.toggle)
 bind(cfg.keys.noclip, noclip.toggle)
 bind(cfg.keys.freecam, freecam.toggle)
@@ -129,13 +176,43 @@ bind(cfg.keys.unlock, function()
     if not arithmancy.solve_closest() then lockpick.unlock_closest() end
 end)
 
--- Lock hooks need the game's native classes, so set up once they exist.
+-- Lock setup needs the game's native classes, so it waits until they exist.
 local lock_setup_done = false
 LoopInGameThreadWithDelay(5000, function()
     if lock_setup_done then return end
     lock_setup_done = true
     local ok, err = pcall(lockpick.setup)
     if not ok then U.log("lockpick setup error: %s", tostring(err)) end
+end)
+
+-- Ctrl and Shift combos for time and NPC tools.
+local function bind_mod(name, mod, label, fn)
+    local key = Key[name or ""]
+    if not key then U.log("unknown key '%s' in config", tostring(name)) return end
+    RegisterKeyBind(key, { mod }, function()
+        ExecuteInGameThread(function()
+            U.log("key %s+%s", label, name)
+            local ok, err = pcall(fn)
+            if not ok then U.log("key %s+%s error: %s", label, name, tostring(err)) end
+        end)
+    end)
+end
+
+local tk, nk = cfg.time_keys, cfg.npc_keys
+bind_mod(tk.speed, ModifierKey.CONTROL, "Ctrl", timectl.cycle_speed)
+bind_mod(tk.freeze_all, ModifierKey.CONTROL, "Ctrl", timectl.toggle_freeze)
+bind_mod(tk.hour_back, ModifierKey.CONTROL, "Ctrl", timectl.hour_back)
+bind_mod(tk.hour_forward, ModifierKey.CONTROL, "Ctrl", timectl.hour_forward)
+bind_mod(nk.freeze, ModifierKey.SHIFT, "Shift", npcactions.toggle_freeze)
+bind_mod(nk.heal, ModifierKey.SHIFT, "Shift", npcactions.heal)
+bind_mod(nk.knock_out, ModifierKey.SHIFT, "Shift", npcactions.knock_out)
+bind_mod(nk.bring, ModifierKey.SHIFT, "Shift", npcactions.bring)
+
+LoopInGameThreadWithDelay(1000, function()
+    local ok, err = pcall(timectl.tick_slow)
+    if not ok then U.log("time tick error: %s", tostring(err)) end
+    ok, err = pcall(trainer.tick_slow)
+    if not ok then U.log("trainer tick error: %s", tostring(err)) end
 end)
 
 -- Ctrl + inspect key: full reflection dump (.jmap) for finding class and property names.

@@ -5,11 +5,7 @@
 --    Unlock, UnlockButtonPressed, UnlockTimeReached, OnLockSphereHit, CanPlayerUseAlohomoraOnLock.
 --  * The minigame asset is BP_AlohomoraLock, but no instance existed when F10 ran.
 --
--- This file does two things:
---  1. Discovery: logs every call to the lock functions (with parameters) and dumps any
---     actor with "Alohomora" in its class name the moment it begins play. One normal
---     lockpick with this on shows the whole flow in UE4SS.log.
---  2. F11: unlocks the closest locked lock (Unlock with the measured six bool flags,
+-- F11 unlocks the closest locked lock (Unlock with the measured six bool flags,
 --     and only if that signature still matches).
 
 local U = require("util")
@@ -17,9 +13,8 @@ local cfg = require("config")
 
 local M = { class_path = nil, unlock_params = nil }
 
-local WATCH = { "OnLockSphereHit", "Unlock", "UnlockButtonPressed", "UnlockButtonReleasedEarly",
-    "UnlockTimeReached", "UnlockIfLinked", "OnPlayerRemovedLock", "PlayerHitByMunitions",
-    "CanPlayerUseAlohomoraOnLock", "CanPlayerOpenLock" }
+-- No function hooks here on purpose: a native hook callback crashed the game once.
+local WATCH = { "Unlock" }
 
 local function find_class()
     for _, module in ipairs({ "Phoenix", "HogwartsLegacy", "Game", "Lockable", "Lockables" }) do
@@ -57,8 +52,6 @@ local function owner_name(comp)
     return U.valid(o) and U.name(o) or "?"
 end
 
-local call_counts = {}
-
 function M.setup()
     M.class_path = find_class()
     if not M.class_path then
@@ -72,35 +65,7 @@ function M.setup()
         local params = params_of(path)
         U.log("lockpick: %s%s", fname, fmt_params(params))
         if fname == "Unlock" then M.unlock_params = params end
-
-        -- The CanPlayer* checks may run every frame for the UI prompt, so only log a few.
-        local limit = fname:find("^CanPlayer") and 3 or 50
-        local ok, err = pcall(function()
-            RegisterHook(path, function(ctx)
-                local n = (call_counts[fname] or 0) + 1
-                call_counts[fname] = n
-                if n <= limit then
-                    local comp = U.try(function() return ctx:get() end)
-                    U.log("lockpick: call %s #%d on %s", fname, n, comp and owner_name(comp) or "?")
-                end
-            end)
-        end)
-        if not ok then U.log("lockpick: could not hook %s: %s", fname, tostring(err)) end
     end
-
-    -- Catch the minigame actor when it spawns.
-    local dumped = {}
-    RegisterBeginPlayPostHook(function(actor)
-        local a = U.try(function() return actor:get() end) or actor
-        local cname = U.class_name(a)
-        if cname:find("Alohomora") then
-            U.log("lockpick: actor began play: %s", U.try(function() return a:GetFullName() end) or cname)
-            if not dumped[cname] then
-                dumped[cname] = true
-                ExecuteInGameThread(function() require("inspect").object(a, "alohomora actor") end)
-            end
-        end
-    end)
 end
 
 ---------------------------------------------------------------- F11 instant unlock

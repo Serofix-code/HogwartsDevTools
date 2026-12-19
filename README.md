@@ -1,6 +1,6 @@
 # HogwartsDevTools
 
-A UE4SS Lua mod for Hogwarts Legacy that adds a few dev tools: a debug panel, info boxes over NPC heads, noclip, a freecam, an instant lock opener and an Arithmancy door solver.
+A UE4SS Lua mod for Hogwarts Legacy with dev tools and a Lua console: a debug panel, info boxes over NPC heads, noclip, a freecam, a trainer menu, time controls, NPC tools, an instant lock opener and an Arithmancy door solver.
 
 Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0.
 
@@ -16,8 +16,31 @@ Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0.
 | F10 | Writes lock and nearby puzzle door details to `UE4SS.log` |
 | F11 | Solves the closest Arithmancy door, or else opens the closest locked door or chest (6 m) |
 | Ctrl+F9 | Full `.jmap` reflection dump of the game. Takes a while |
+| ` | Lua console |
+| Insert | Trainer menu. Arrow keys and Enter |
+| Ctrl+F5 | Game speed: 0.5x, 0.25x, 0.1x, 2x, 1x |
+| Ctrl+F6 | Freeze every NPC and creature, you keep moving |
+| Ctrl+F7 / Ctrl+F8 | Time of day one hour back / forward |
+| Shift+F5 | Freeze or unfreeze the NPC in the middle of the screen |
+| Shift+F6 | Heal that NPC |
+| Shift+F7 | Knock that NPC out. Save first if it's a story character |
+| Shift+F8 | Bring that NPC in front of you |
 
 F1 to F4 switch spell sets in the game, so the mod stays off those. You can change every key in `config.lua`.
+
+## Console
+
+Press ` to open it. Type Lua, press Enter and the result shows up. Up/Down goes through what you typed before, ` or Esc closes it. Type `help` for every command, or `help npc` to filter.
+
+```lua
+Ext.Time.SetHour(20)
+Ext.NPC.Info()
+for _, n in ipairs(Ext.NPC.GetNearby(20)) do print(Ext.NPC.GetName(n), Ext.NPC.GetHealth(n)) end
+Ext.Dump(Ext.NPC.GetTarget())
+Ext.Timer.RepeatEvery(1000, function() print(Ext.Time.GetHour()) end)
+```
+
+There's Ext.Player, Ext.NPC, Ext.Time, Ext.World, Ext.Camera, Ext.Debug, Ext.Reflection, Ext.Timer, Ext.Events.Tick and Ext.Dump so far. The game only moves time forward, so going back an hour skips ahead 23 hours like waiting would.
 
 ## Install
 

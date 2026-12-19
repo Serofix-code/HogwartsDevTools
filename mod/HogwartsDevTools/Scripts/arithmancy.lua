@@ -61,29 +61,6 @@ local function call_plain(obj, fname)
     return ok
 end
 
-local hooked = false
-local function hook_once(door, dice)
-    if hooked then return end
-    hooked = true
-    local function hook(obj, fname)
-        local cls = U.try(function() return obj:GetClass():GetFullName() end)
-        if not cls then return end
-        local path = cls:gsub("^%S+%s+", "") .. ":" .. fname
-        local n = 0
-        local ok = pcall(function()
-            RegisterHook(path, function()
-                n = n + 1
-                if n <= 20 then U.log("arithmancy: call %s #%d", fname, n) end
-            end)
-        end)
-        if not ok then U.log("arithmancy: could not hook %s", path) end
-    end
-    for _, f in ipairs({ "CheckSolved", "PuzzleSovled", "InteractionInitiated" }) do hook(door, f) end
-    if dice then
-        for _, f in ipairs({ "SetSolved", "InteractionInitiated" }) do hook(dice, f) end
-    end
-end
-
 local function closest_door()
     local pawn = U.pawn()
     local ploc = pawn and U.try(function() return U.to_vec(pawn:K2_GetActorLocation()) end)
@@ -133,7 +110,6 @@ function M.solve_closest()
         U.log("arithmancy: expected 2 dials, found %d, stopping", #dials)
         return true
     end
-    hook_once(door, dials[1].dice)
 
     for _, dl in ipairs(dials) do
         local answer, shown, solved = dial_info(dl.dice)
