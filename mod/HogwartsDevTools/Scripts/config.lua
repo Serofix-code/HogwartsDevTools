@@ -41,6 +41,7 @@ return {
         x = 20, y = 20,       -- top left corner
         width = 1100,
         lines = 22,           -- output lines shown
+        windows_console = true, -- also take commands typed in the UE4SS console window (needs ConsoleEnabled = 1)
         font_size = 11,
     },
 

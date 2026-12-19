@@ -176,6 +176,11 @@ bind(cfg.keys.unlock, function()
     if not arithmancy.solve_closest() then lockpick.unlock_closest() end
 end)
 
+if cfg.console.windows_console then
+    local ok, err = pcall(console.start_window)
+    if not ok then U.log("console window error: %s", tostring(err)) end
+end
+
 -- Lock setup needs the game's native classes, so it waits until they exist.
 local lock_setup_done = false
 LoopInGameThreadWithDelay(5000, function()

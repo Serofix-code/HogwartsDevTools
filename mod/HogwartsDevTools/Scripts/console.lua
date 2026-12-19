@@ -30,9 +30,19 @@ local function refresh()
     ui.box_text(out_box, table.concat(shown, "\n"))
 end
 
+-- Output of commands typed in the Windows console goes straight back to that window,
+-- without the log's timestamps. Everything else goes to the log as usual.
+local win_out = nil
+local from_window = false
+
 local function out(s)
     add_line(s)
-    print("[HogwartsDevTools] [console] " .. tostring(s) .. "\n")
+    if from_window and win_out then
+        win_out:write(tostring(s), "\n")
+        win_out:flush()
+    else
+        print("[HogwartsDevTools] [console] " .. tostring(s) .. "\n")
+    end
     refresh()
 end
 
@@ -114,10 +124,17 @@ local BUILTIN = {
     history = function() for i, h in ipairs(history) do out(i .. "  " .. h) end end,
 }
 
-function M.run(line)
+function M.run(line, window)
+    from_window = window and true or false
+    local ok, err = pcall(M.run_inner, line)
+    from_window = false
+    if not ok then U.log("console error: %s", tostring(err)) end
+end
+
+function M.run_inner(line)
     line = (line or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if line == "" then return end
-    out("> " .. line)
+    if not from_window then out("> " .. line) end
     if history[#history] ~= line then history[#history + 1] = line end
     hist_pos = nil
 
@@ -142,6 +159,32 @@ function M.run(line)
         return
     end
     for i = 2, res.n do out(Ext.Str(res[i])) end
+end
+
+---------------------------------------------------------------- the Windows console window
+
+-- UE4SS opens a real console window when ConsoleEnabled = 1 in UE4SS-settings.ini.
+-- A background loop waits for a typed line there and hands it to the game thread.
+-- Nothing in the background loop touches the game or the UI, only the console handle.
+function M.start_window()
+    local inp = io.open("CONIN$", "r")
+    if not inp then
+        U.log("console: no Windows console to read from. Set ConsoleEnabled = 1 in UE4SS-settings.ini")
+        return
+    end
+    win_out = io.open("CONOUT$", "w")
+    if win_out then
+        win_out:write("\nHogwartsDevTools console. Click here, type Lua and press Enter. Type help for the list.\n")
+        win_out:flush()
+    end
+    LoopAsync(50, function()
+        local line = inp:read("l")
+        if line == nil then return true end
+        if line:match("%S") then
+            ExecuteInGameThread(function() M.run(line, true) end)
+        end
+        return false
+    end)
 end
 
 ---------------------------------------------------------------- keys (called by main)

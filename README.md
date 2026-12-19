@@ -30,7 +30,7 @@ F1 to F4 switch spell sets in the game, so the mod stays off those. You can chan
 
 ## Console
 
-Press ` to open it. Type Lua, press Enter and the result shows up. Up/Down goes through what you typed before, ` or Esc closes it. Type `help` for every command, or `help npc` to filter.
+With `ConsoleEnabled = 1` a Windows console window opens next to the game. Click into it, type Lua and press Enter, the result prints right there. There's also an in-game version: press ` to open it. Type Lua, press Enter and the result shows up. Up/Down goes through what you typed before, ` or Esc closes it. Type `help` for every command, or `help npc` to filter.
 
 ```lua
 Ext.Time.SetHour(20)
@@ -54,7 +54,10 @@ There's Ext.Player, Ext.NPC, Ext.Time, Ext.World, Ext.Camera, Ext.Debug, Ext.Ref
    [Hooks]
    HookProcessConsoleExec = 0
    ```
-   The console hook crashes this game, so keep it off.
+   The console hook crashes this game, so keep it off. For the console window also set this under `[Debug]`:
+   ```ini
+   ConsoleEnabled = 1
+   ```
 3. Copy the `HogwartsDevTools` folder into `ue4ss\Mods`, or run `install.ps1` from this repo.
 4. Make sure `ue4ss\Mods\mods.txt` has the line `HogwartsDevTools : 1`.
 
