@@ -2,6 +2,8 @@
 
 A UE4SS Lua mod for Hogwarts Legacy with dev tools and a Lua console: a debug panel, info boxes over NPC heads, noclip, a freecam, a trainer menu, time controls, NPC tools, an instant lock opener and an Arithmancy door solver.
 
+Docs, the full API and example mods: https://serofix-code.github.io/HogwartsDevTools/
+
 Tested on the Steam version, build 1.0.2206568, with UE4SS 4.0.0.
 
 ## Keys
